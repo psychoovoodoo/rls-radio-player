@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- RLS Radio's player page (RLS All-in-One 1.85.1). Put this file on any https website (GitHub Pages,
+     Netlify, your own) and paste its address into the Radio app's "Player page" setting.
+     Why: since late 2025 YouTube plays an embedded video only when the page around it sends a web address
+     (the HTTP Referer); the game's own screens are local files and send none, so every video stopped with
+     error 153. Loaded from this page, YouTube sees this page's address and plays.
+     It holds YouTube's player for the video in its address (?v=VIDEO&list=PLAYLIST) and passes the IFrame
+     API's messages both ways between the game's radio and the player (play, pause, volume, titles, errors).
+     Nothing else: no tracking, no storage. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLS Radio player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #ddd; font: 13px sans-serif; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+  p { margin: 12px; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search)
+  var v = q.get("v") || ""
+  var list = q.get("list") || ""
+  if (v && !/^[\w-]{11}$/.test(v)) v = ""
+  if (list && !/^[\w-]+$/.test(list)) list = ""
+  var params = "autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=" + encodeURIComponent(location.origin)
+  var src = ""
+  if (v && list) src = "https://www.youtube.com/embed/" + v + "?" + params + "&list=" + encodeURIComponent(list)
+  else if (list) src = "https://www.youtube.com/embed/videoseries?" + params + "&list=" + encodeURIComponent(list)
+  else if (v) src = "https://www.youtube.com/embed/" + v + "?" + params + "&loop=1&playlist=" + v
+  if (!src) {
+    var p = document.createElement("p")
+    p.textContent = "RLS Radio's player page works. Paste this page's address into the Radio app's Player page setting."
+    document.body.appendChild(p)
+    return
+  }
+  var player = document.createElement("iframe")
+  player.setAttribute("allow", "autoplay; encrypted-media")
+  player.setAttribute("referrerpolicy", "strict-origin-when-cross-origin")
+  player.src = src
+  // the player tells its news to whoever listens: ask it once it is there (the radio asks too)
+  player.addEventListener("load", function () {
+    try { player.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "https://www.youtube.com") } catch (e) {}
+  })
+  document.body.appendChild(player)
+  // the game's radio <-> the player
+  window.addEventListener("message", function (e) {
+    if (e.source === player.contentWindow) {
+      try { window.parent.postMessage(e.data, "*") } catch (err) {}
+    } else if (e.source === window.parent && window.parent !== window) {
+      try { player.contentWindow.postMessage(e.data, "https://www.youtube.com") } catch (err) {}
+    }
+  })
+})()
+</script>
+</body>
+</html>
